@@ -8,20 +8,25 @@
 ![SQLite](https://img.shields.io/badge/sqlite-%2307405e.svg?style=for-the-badge&logo=sqlite&logoColor=white)
 ![Redis](https://img.shields.io/badge/redis-%23DD0031.svg?style=for-the-badge&logo=redis&logoColor=white)
 
-A comprehensive, state-of-the-art full-stack application designed to streamline the campus placement process. It connects students, companies, and college administrators in one unified platform, facilitating job postings, AI-driven student resume analysis, interview scheduling, and real-time placement tracking.
+Students apply for campus jobs, recruiters review applications, and the placement cell approves drives. The Flask API checks academic eligibility and records application status. Redis and Celery handle background work such as CSV exports.
 
----
+## Walk through a placement drive
 
-## 🌟 Key Features & Rubric Compliance
+Start with the [local setup](#run-locally) and use fictional student details. The demo companies and openings are sample records.
 
-* **Student Portal**: Self-registration with normalized department selection dropdowns, PDF resume uploading, automated algorithm-based CGPA & Branch academic filtering, live application tracking, and asynchronous CSV report generation via Celery workers.
-* **AI-Powered Resume Analysis**: Integrates the **Groq API (`llama-3.3-70b-versatile`)** to automatically parse student PDF resumes, generating real-time ATS compatibility scores, technical skill extraction, and structural feedback.
-* **Company Portal**: Recruiter registration, dynamic company branding, publishing high-impact placement drives with multiple eligible branches, screening candidates with an interactive preview modal showing biography and linked professional profiles (**GitHub, LinkedIn, Portfolio**), and interview scheduling workflows.
-* **Admin (Placement Cell) Dashboard**: Programmatically pre-seeded superuser oversight, company and placement drive approval funnels, student directory access, and real-time dynamic visual analytics (Chart.js).
-* **Unified Notification System**: Real-time DB-backed notification drawer (bell button on topbar) dynamically routing system-wide and user-targeted notifications across all roles (Admin, Company, Student).
-* **Enterprise Security & Async Performance**: Secured via persistent 30-day JSON Web Token (JWT) role-based authentication, clean Object-Relational Mapping (SQLAlchemy ORM with zero vulnerable raw SQL), and high-performance Redis GET query caching (adhering strictly to 300s and 600s expiry limits).
+1. **Placement cell** — Sign in as the local administrator and inspect the list of drives. Check the minimum CGPA and eligible branches for one opening.
+2. **Student** — Register a student, complete the academic profile and compare eligible drives. Apply to a matching opening and check the application status.
+3. **Recruiter** — Sign in as the company that owns the drive, review the applicant and schedule an interview. Return to the student account to check the update.
 
----
+| Area | Implementation |
+| --- | --- |
+| Eligibility and applications | [Student routes](backend/app/routes/student.py) |
+| Candidate review | [Company routes](backend/app/routes/company.py) |
+| Approvals and reporting | [Admin routes](backend/app/routes/admin.py) |
+| Local example accounts | [Database seed](backend/seed.py) |
+| Client and API connection | [Axios configuration](frontend/src/utils/api.js) |
+
+PDF résumé feedback requires a Groq API key. Use a synthetic résumé when testing the external service.
 
 ## 🏗️ Architecture
 
@@ -147,21 +152,14 @@ erDiagram
 
 ---
 
-## 🎨 UI/UX Design Philosophy
+## Interface
 
-To deliver an exceptional, premium user experience, the frontend interface was custom-engineered to strictly adhere to the university's styling guidelines:
-* **Zero Prohibited Frameworks:** Built purely with **Bootstrap 5** and custom vanilla CSS without relying on unauthorized styling libraries like Tailwind CSS or Material UI.
-* **Structural Integrity:** Engineered with global CSS overrides to explicitly suppress Bootstrap row overflow bugs, eliminate horizontal scrolling (`100vw` clamping), and natively hide browser-default HTML inputs (like number spin buttons) to preserve aesthetic purity.
-* **Dynamic Aesthetics:** Features interactive hover states, modern glassmorphism card layouts, and vibrant contextual alert indicators to maintain high user engagement.
-* **Global Theming:** Implements a start-to-end global Dark/Light mode engine using CSS attributes (`data-theme="dark"`), ensuring seamless visual transitions across all components without rewriting React state.
-* **Unified Component Architecture:** Centralized dashboard layouts ensure seamless, state-of-the-art responsive navigation across Student, Company, and Admin panels.
+The React client uses Bootstrap 5, shared dashboard layouts and a light/dark theme across student, recruiter and administrator views.
 
----
-
-## 🚀 Local Setup Instructions
+## Run locally
 
 ### Prerequisites
-* [Node.js](https://nodejs.org/) (v16+)
+* [Node.js](https://nodejs.org/) (22.12 or newer)
 * [Python](https://www.python.org/) (3.9+)
 * [Redis](https://redis.io/) server running locally
 
@@ -210,7 +208,16 @@ celery -A celery_worker.celery worker --loglevel=info -P solo
 *(Ensure your Redis server is running, as Celery relies on it as the message broker).*
 
 ### 3. Local SMTP Debug Server (Diagnostics & Offline Development)
-To capture and inspect email payloads locally without hitting real Google SMTP servers, start the zero-dependency local SMTP server:
+The local listener alone does not redirect email. Before starting Flask and Celery, set these values in the backend environment for both processes.
+
+```dotenv
+MAIL_SERVER=127.0.0.1
+MAIL_PORT=1025
+MAIL_USE_SSL=False
+MAIL_USE_TLS=False
+```
+
+Start the listener in another terminal.
 ```bash
 cd backend
 python smtp_server.py
@@ -239,16 +246,11 @@ The frontend will typically be accessible at `http://localhost:5173`.
 
 ## 🔑 Demo Credentials & Pre-Seeded Data
 
-To ensure a seamless, high-impact grading demonstration and immediate verification without manual database configuration, the application **automatically programmatically seeds** the database upon startup with an Admin superuser account and **16 world-class corporate recruitment drives**.
+The [Flask application](backend/app/__init__.py) creates tables and attempts to seed the database on startup. Use these accounts only with a local demo database.
 
-### Superuser Admin Account
-* **Email:** `admin@placement.com`
-* **Password:** `admin123`
+| Role | Email | Password |
+| --- | --- | --- |
+| Placement administrator | `admin@placement.com` | `admin123` |
+| Example recruiter | `hr@google.com` | `company123` |
 
-### Pre-Seeded Corporate Recruiter Accounts
-To facilitate immediate feature verification without manual input, the database automatically initializes with **16+ realistic enterprise corporate profiles** (including Google, Microsoft, Amazon, Adobe, TCS, Infosys) along with active placement drives featuring diverse salary packages and CGPA criteria.
-* **Default Recruiter Logins:** `hr@google.com`, `hr@microsoft.com`, `hr@amazon.com`, etc.
-* **Default Password for All Companies:** `company123`
-
----
-*Built with ❤️ for campus placements.*
+Register a separate student account to test eligibility. If sign-in fails on the first run, check the Flask startup log for seeding errors.
